@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>교육용 뽀모도로 타이머</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for gentle classroom chimes -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Jua, Noto Sans KR, Orbitron for digital clock -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            transition: background-color 0.5s ease;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        .font-digital {
+            font-family: 'Orbitron', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+        /* Smooth transition for the visual pie timer */
+        #progressSlice {
+            transition: stroke-dashoffset 0.2s linear, stroke 0.4s ease;
+        }
+        /* Tactile buttons */
+        .btn-press {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .btn-press:active {
+            transform: translateY(2px);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-rose-50 via-white to-amber-50 text-slate-800 flex flex-col items-center justify-between p-4 sm:p-6 md:p-8" id="appBody">
+
+    <!-- Top Header & Digital Clock Display -->
+    <header class="w-full max-w-2xl flex flex-col items-center gap-4">
+        <div class="w-full flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <span class="text-3xl" id="modeEmoji">🍅</span>
+                <div>
+                    <h1 class="font-jua text-2xl sm:text-3xl text-slate-800 leading-tight">우리 반 집중 타이머</h1>
+                    <p class="text-xs sm:text-sm text-slate-500" id="modeSubtitle">지금은 집중해서 공부하는 시간이에요!</p>
+                </div>
+            </div>
+            <!-- Sound Toggle -->
+            <button id="soundToggle" class="btn-press p-2.5 sm:px-4 sm:py-2 bg-white hover:bg-slate-50 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-2 cursor-pointer" title="알림음 켜기/끄기">
+                <span id="soundIcon" class="text-lg">🔊</span>
+                <span class="hidden sm:inline text-sm font-medium text-slate-600">알림음</span>
+            </button>
+        </div>
+
+        <!-- Digital Clock Setter Card (Top Section as requested) -->
+        <div class="w-full bg-slate-900 text-emerald-400 rounded-3xl p-4 sm:p-5 shadow-xl border-4 border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex flex-col items-center sm:items-start">
+                <span class="text-[11px] uppercase tracking-widest text-slate-400 font-bold mb-1">디지털 타이머</span>
+                <div class="font-digital text-4xl sm:text-5xl md:text-6xl tracking-wider drop-shadow-[0_0_12px_rgba(52,211,153,0.45)]" id="digitalDisplay">
+                    25:00
+                </div>
+            </div>
+
+            <!-- Direct Time Input Controls -->
+            <div class="flex items-center gap-2 bg-slate-800/80 p-2.5 rounded-2xl border border-slate-700">
+                <div class="flex flex-col items-center">
+                    <label for="inputMinutes" class="text-[10px] text-slate-400 mb-0.5">분</label>
+                    <input type="number" id="inputMinutes" min="0" max="120" value="25" class="w-16 text-center font-digital text-lg bg-slate-900 text-white border border-slate-600 rounded-xl py-1.5 focus:outline-none focus:border-emerald-400">
+                </div>
+                <span class="font-digital text-xl text-slate-400 pt-4">:</span>
+                <div class="flex flex-col items-center">
+                    <label for="inputSeconds" class="text-[10px] text-slate-400 mb-0.5">초</label>
+                    <input type="number" id="inputSeconds" min="0" max="59" value="0" class="w-16 text-center font-digital text-lg bg-slate-900 text-white border border-slate-600 rounded-xl py-1.5 focus:outline-none focus:border-emerald-400">
+                </div>
+                <button id="applyTimeBtn" class="btn-press mt-4 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm rounded-xl cursor-pointer transition">
+                    세팅
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Visual Timer Section -->
+    <main class="flex-1 w-full max-w-2xl flex flex-col items-center justify-center my-6">
+        <!-- Mode Preset Tabs -->
+        <div class="flex items-center gap-2 bg-white/80 backdrop-blur p-1.5 rounded-2xl shadow-sm border border-slate-200/80 mb-6">
+            <button data-mode="focus" data-min="25" class="mode-btn px-4 sm:px-6 py-2 rounded-xl text-sm sm:text-base font-bold bg-rose-500 text-white shadow-sm transition cursor-pointer">
+                🍅 집중 (25분)
+            </button>
+            <button data-mode="short" data-min="5" class="mode-btn px-4 sm:px-6 py-2 rounded-xl text-sm sm:text-base font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                ☕ 짧은 휴식 (5분)
+            </button>
+            <button data-mode="long" data-min="15" class="mode-btn px-4 sm:px-6 py-2 rounded-xl text-sm sm:text-base font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                🌿 긴 휴식 (15분)
+            </button>
+        </div>
+
+        <!-- Visual Pie-Chart Timer (Like a classroom Time Timer) -->
+        <div class="relative w-64 h-64 sm:w-80 sm:h-80 md:w-[340px] md:h-[340px] bg-white rounded-full shadow-2xl border-8 border-white ring-1 ring-slate-200 flex items-center justify-center mb-6">
+            <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90">
+                <!-- Background Clock Face -->
+                <circle cx="60" cy="60" r="54" fill="#f8fafc" stroke="#e2e8f0" stroke-width="2" />
+                
+                <!-- Shrinking Pie Slice (stroke-dasharray technique) -->
+                <circle id="progressSlice"
+                        cx="60" cy="60" r="27"
+                        fill="transparent"
+                        stroke="#f43f5e"
+                        stroke-width="54"
+                        stroke-dasharray="169.646"
+                        stroke-dashoffset="0" />
+                
+                <!-- Subtle Inner Center Dot -->
+                <circle cx="60" cy="60" r="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            </svg>
+
+            <!-- Clock Tick Marks Overlay -->
+            <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+                <div class="absolute top-2.5 font-bold text-xs sm:text-sm text-slate-500">0</div>
+                <div class="absolute bottom-2.5 font-bold text-xs sm:text-sm text-slate-500">30</div>
+                <div class="absolute left-3 font-bold text-xs sm:text-sm text-slate-500">45</div>
+                <div class="absolute right-3 font-bold text-xs sm:text-sm text-slate-500">15</div>
+            </div>
+
+            <!-- Percentage / Status Badge in Center -->
+            <div class="absolute bottom-10 bg-slate-900/80 backdrop-blur-sm text-white text-xs sm:text-sm font-bold px-3.5 py-1 rounded-full shadow" id="percentBadge">
+                100% 남음
+            </div>
+        </div>
+
+        <!-- Primary Controls -->
+        <div class="flex items-center gap-3 sm:gap-4">
+            <button id="startPauseBtn" class="btn-press font-jua text-2xl sm:text-3xl px-12 sm:px-16 py-3.5 sm:py-4 rounded-full bg-rose-500 hover:bg-rose-600 text-white shadow-lg shadow-rose-500/30 transition cursor-pointer">
+                시작하기
+            </button>
+            <button id="resetBtn" class="btn-press px-5 sm:px-6 py-3.5 sm:py-4 rounded-full bg-white hover:bg-slate-100 text-slate-700 font-bold shadow-md border border-slate-200 transition cursor-pointer" title="처음으로 초기화">
+                초기화
+            </button>
+        </div>
+
+        <!-- Quick Add Buttons -->
+        <div class="flex items-center gap-2 mt-5">
+            <span class="text-xs text-slate-500 mr-1">시간 추가:</span>
+            <button data-add="60" class="quick-add-btn px-3 py-1.5 text-xs font-bold bg-white hover:bg-slate-100 text-slate-600 rounded-xl border border-slate-200 shadow-sm cursor-pointer transition">+1분</button>
+            <button data-add="300" class="quick-add-btn px-3 py-1.5 text-xs font-bold bg-white hover:bg-slate-100 text-slate-600 rounded-xl border border-slate-200 shadow-sm cursor-pointer transition">+5분</button>
+            <button data-add="-60" class="quick-add-btn px-3 py-1.5 text-xs font-bold bg-white hover:bg-slate-100 text-slate-600 rounded-xl border border-slate-200 shadow-sm cursor-pointer transition">-1분</button>
+        </div>
+    </main>
+
+    <!-- Completion Modal (No alert()) -->
+    <div id="doneModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center">
+            <div class="text-6xl mb-4 animate-bounce" id="doneEmoji">🎉</div>
+            <h2 class="font-jua text-3xl text-slate-800 mb-2" id="doneTitle">시간이 다 되었어요!</h2>
+            <p class="text-slate-500 mb-6" id="doneMessage">수고했어요! 이제 잠깐 쉬어볼까요?</p>
+            <button id="closeDoneBtn" class="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-2xl transition cursor-pointer">
+                확인
+            </button>
+        </div>
+    </div>
+
+    <footer class="w-full text-center text-xs text-slate-400 mt-2">
+        집중과 휴식의 균형, 뽀모도로 타이머 ⏱️
+    </footer>
+
+    <script>
+        // ==========================================
+        // 1. State & Configuration
+        // ==========================================
+        const MODES = {
+            focus: {
+                color: '#f43f5e', // rose-500
+                btnClass: 'bg-rose-500 hover:bg-rose-600 shadow-rose-500/30',
+                tabClass: 'bg-rose-500 text-white',
+                bgClass: 'from-rose-50 via-white to-amber-50',
+                emoji: '🍅',
+                subtitle: '지금은 집중해서 공부하는 시간이에요!',
+                doneTitle: '집중 시간 완료!',
+                doneMessage: '정말 잘했어요! 이제 기지개를 펴고 쉬어봅시다.'
+            },
+            short: {
+                color: '#10b981', // emerald-500
+                btnClass: 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/30',
+                tabClass: 'bg-emerald-500 text-white',
+                bgClass: 'from-emerald-50 via-white to-teal-50',
+                emoji: '☕',
+                subtitle: '잠깐 눈을 쉬고 물 한 모금 마셔요.',
+                doneTitle: '휴식 시간 끝!',
+                doneMessage: '다시 활기차게 집중해 볼까요?'
+            },
+            long: {
+                color: '#3b82f6', // blue-500
+                btnClass: 'bg-blue-500 hover:bg-blue-600 shadow-blue-500/30',
+                tabClass: 'bg-blue-500 text-white',
+                bgClass: 'from-blue-50 via-white to-indigo-50',
+                emoji: '🌿',
+                subtitle: '충분히 쉬면서 다음 시간을 준비해요.',
+                doneTitle: '긴 휴식 끝!',
+                doneMessage: '에너지가 가득 충전되었나요? 시작해 봅시다!'
+            }
+        };
+
+        const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * 27; // r = 27
+
+        let currentMode = 'focus';
+        let totalSeconds = 25 * 60;
+        let remainingSeconds = 25 * 60;
+        let timerInterval = null;
+        let isRunning = false;
+        let soundEnabled = true;
+
+        // DOM Elements
+        const appBody = document.getElementById('appBody');
+        const modeEmoji = document.getElementById('modeEmoji');
+        const modeSubtitle = document.getElementById('modeSubtitle');
+        const digitalDisplay = document.getElementById('digitalDisplay');
+        const inputMinutes = document.getElementById('inputMinutes');
+        const inputSeconds = document.getElementById('inputSeconds');
+        const applyTimeBtn = document.getElementById('applyTimeBtn');
+        const progressSlice = document.getElementById('progressSlice');
+        const percentBadge = document.getElementById('percentBadge');
+        const startPauseBtn = document.getElementById('startPauseBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const soundToggle = document.getElementById('soundToggle');
+        const soundIcon = document.getElementById('soundIcon');
+        const modeBtns = document.querySelectorAll('.mode-btn');
+        const quickAddBtns = document.querySelectorAll('.quick-add-btn');
+
+        const doneModal = document.getElementById('doneModal');
+        const doneEmoji = document.getElementById('doneEmoji');
+        const doneTitle = document.getElementById('doneTitle');
+        const doneMessage = document.getElementById('doneMessage');
+        const closeDoneBtn = document.getElementById('closeDoneBtn');
+
+        // ==========================================
+        // 2. Audio (Tone.js)
+        // ==========================================
+        let chimeSynth = null;
+
+        function initAudio() {
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (!chimeSynth) {
+                    chimeSynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.02, decay: 0.3, sustain: 0.2, release: 1.2 }
+                    }).toDestination();
+                    chimeSynth.volume.value = -8;
+                }
+            } catch (e) {
+                console.warn("Audio init error:", e);
+            }
+        }
+
+        function playChime() {
+            if (!soundEnabled || !chimeSynth) return;
+            try {
+                const now = Tone.now();
+                chimeSynth.triggerAttackRelease("E5", "4n", now);
+                chimeSynth.triggerAttackRelease("C5", "2n", now + 0.35);
+                chimeSynth.triggerAttackRelease("G5", "2n", now + 0.7);
+            } catch (e) {}
+        }
+
+        soundToggle.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        // ==========================================
+        // 3. UI & Timer Rendering
+        // ==========================================
+        function formatTime(secs) {
+            const m = Math.floor(secs / 60);
+            const s = secs % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function updateDisplay() {
+            digitalDisplay.textContent = formatTime(remainingSeconds);
+
+            const ratio = totalSeconds > 0 ? remainingSeconds / totalSeconds : 0;
+            const offset = CIRCLE_CIRCUMFERENCE * (1 - ratio);
+            progressSlice.style.strokeDasharray = CIRCLE_CIRCUMFERENCE;
+            progressSlice.style.strokeDashoffset = offset;
+
+            const pct = Math.round(ratio * 100);
+            percentBadge.textContent = `${pct}% 남음`;
+        }
+
+        function setMode(mode, minutes) {
+            pauseTimer();
+            currentMode = mode;
+            const cfg = MODES[mode];
+
+            // Update theme colors
+            appBody.className = `min-h-screen bg-gradient-to-br ${cfg.bgClass} text-slate-800 flex flex-col items-center justify-between p-4 sm:p-6 md:p-8`;
+            modeEmoji.textContent = cfg.emoji;
+            modeSubtitle.textContent = cfg.subtitle;
+            progressSlice.style.stroke = cfg.color;
+
+            startPauseBtn.className = `btn-press font-jua text-2xl sm:text-3xl px-12 sm:px-16 py-3.5 sm:py-4 rounded-full text-white shadow-lg transition cursor-pointer ${cfg.btnClass}`;
+
+            // Update tabs
+            modeBtns.forEach(btn => {
+                const isActive = btn.dataset.mode === mode;
+                btn.className = `mode-btn px-4 sm:px-6 py-2 rounded-xl text-sm sm:text-base font-bold transition cursor-pointer ${
+                    isActive ? `${cfg.tabClass} shadow-sm` : 'text-slate-600 hover:bg-slate-100'
+                }`;
+            });
+
+            // Set time
+            totalSeconds = minutes * 60;
+            remainingSeconds = totalSeconds;
+            inputMinutes.value = minutes;
+            inputSeconds.value = 0;
+            updateDisplay();
+        }
+
+        // ==========================================
+        // 4. Timer Logic
+        // ==========================================
+        function startTimer() {
+            if (isRunning || remainingSeconds <= 0) return;
+            initAudio();
+            isRunning = true;
+            startPauseBtn.textContent = '일시정지';
+
+            timerInterval = setInterval(() => {
+                if (remainingSeconds > 0) {
+                    remainingSeconds--;
+                    updateDisplay();
+                } else {
+                    completeTimer();
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            timerInterval = null;
+            startPauseBtn.textContent = '시작하기';
+        }
+
+        function completeTimer() {
+            pauseTimer();
+            playChime();
+            const cfg = MODES[currentMode];
+            doneEmoji.textContent = currentMode === 'focus' ? '🎉' : '🔔';
+            doneTitle.textContent = cfg.doneTitle;
+            doneMessage.textContent = cfg.doneMessage;
+            doneModal.classList.remove('hidden');
+            doneModal.classList.add('flex');
+        }
+
+        startPauseBtn.addEventListener('click', () => {
+            if (isRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            pauseTimer();
+            remainingSeconds = totalSeconds;
+            updateDisplay();
+        });
+
+        applyTimeBtn.addEventListener('click', () => {
+            pauseTimer();
+            const mins = Math.max(0, Math.min(120, parseInt(inputMinutes.value, 10) || 0));
+            const secs = Math.max(0, Math.min(59, parseInt(inputSeconds.value, 10) || 0));
+            inputMinutes.value = mins;
+            inputSeconds.value = secs;
+
+            const nextTotal = mins * 60 + secs;
+            if (nextTotal > 0) {
+                totalSeconds = nextTotal;
+                remainingSeconds = nextTotal;
+                updateDisplay();
+            }
+        });
+
+        modeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                setMode(btn.dataset.mode, parseInt(btn.dataset.min, 10));
+            });
+        });
+
+        quickAddBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const delta = parseInt(btn.dataset.add, 10);
+                const nextRemaining = Math.max(0, remainingSeconds + delta);
+                remainingSeconds = nextRemaining;
+                if (remainingSeconds > totalSeconds) {
+                    totalSeconds = remainingSeconds;
+                }
+                inputMinutes.value = Math.floor(remainingSeconds / 60);
+                inputSeconds.value = remainingSeconds % 60;
+                updateDisplay();
+            });
+        });
+
+        closeDoneBtn.addEventListener('click', () => {
+            doneModal.classList.add('hidden');
+            doneModal.classList.remove('flex');
+        });
+
+        doneModal.addEventListener('click', (e) => {
+            if (e.target === doneModal) closeDoneBtn.click();
+        });
+
+        // Initial render
+        updateDisplay();
+    </script>
+</body>
+</html>
